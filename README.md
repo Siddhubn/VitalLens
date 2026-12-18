@@ -1,5 +1,7 @@
 # VitalLens
 
+**Live site:** https://siddhubn.github.io/VitalLens/
+
 A webcam-based computer-vision prototype that estimates heart rate and blood pressure from a short face video. A user can sign in locally, capture video, view experimental estimates, and download the latest result as a PDF.
 
 ## Run locally

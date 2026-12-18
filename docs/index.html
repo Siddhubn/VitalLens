@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VitalLens — Heart rate and blood pressure from a face video</title>
+  <meta name="description" content="VitalLens is a Flask app that records a 30-second webcam clip, estimates heart rate and blood pressure, and writes the latest result to a PDF.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="canonical" href="https://siddhubn.github.io/VitalLens/">
+  <meta property="og:title" content="VitalLens">
+  <meta property="og:description" content="VitalLens is a Flask app that records a 30-second webcam clip, estimates heart rate and blood pressure, and writes the latest result to a PDF.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siddhubn.github.io/VitalLens/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#content">VitalLens</a>
+      <nav class="site-nav" aria-label="Sections">
+        <ul>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#used">Where it's used</a></li>
+          <li><a href="#run">Run locally</a></li>
+          <li><a href="#stack">Tech stack</a></li>
+          <li><a href="#future">Future scope</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="content">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">Python · Flask</p>
+          <h1 id="content" tabindex="-1">VitalLens</h1>
+          <p class="tagline">Record a 30-second face video and read experimental heart rate and blood pressure.</p>
+          <ul class="badges" aria-label="Technologies">
+            <li>Python</li>
+            <li>Flask</li>
+            <li>OpenCV</li>
+            <li>scikit-learn</li>
+            <li>SQLite</li>
+            <li>BlazeFace</li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-github" href="https://github.com/Siddhubn/VitalLens">View on GitHub</a>
+          </div>
+        </div>
+        <aside class="hero-aside">
+          <svg class="mark" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+            <path d="M18 46V18h28M114 18h28v28M142 114v28h-28M46 142H18v-28" stroke="#e10600" stroke-width="3"/>
+            <circle cx="80" cy="72" r="28" stroke="#ffffff" stroke-width="3"/>
+            <path d="M24 124h26l10-18 14 34 12-24 10 8h40" stroke="#e10600" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          </svg>
+          <dl class="aside-facts">
+            <div>
+              <dt>Capture</dt>
+              <dd>30 seconds of webcam video</dd>
+            </div>
+            <div>
+              <dt>Estimates</dt>
+              <dd>heart rate and blood pressure</dd>
+            </div>
+            <div>
+              <dt>Report</dt>
+              <dd>PDF of the latest result</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="what" aria-labelledby="what-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">01</p>
+          <h2 id="what-heading">What it is</h2>
+        </div>
+        <div class="prose">
+          <p>VitalLens is a Flask app you run on your own machine. You create an account, sign in, and record 30 seconds from the webcam. The server estimates heart rate, systolic blood pressure, and diastolic blood pressure. You can download the latest numbers as a PDF.</p>
+          <p>The browser loads BlazeFace from jsDelivr and checks for a face every 500 ms. Recording starts only when that check says a face is present. The clip is <code>video/webm</code>. It is posted to <code>/predict</code> as <code>video_blob</code>. The server saves it under a random <code>.webm</code> name, reads it, and deletes the file.</p>
+          <p>OpenCV resizes each frame to 320 by 240 and runs the Haar cascade <code>haarcascade_frontalface_default.xml</code>. On the largest face it takes a forehead box: 20% in from the left, 10% down from the top, 60% of the face width, and 15% of the face height. The sample is the mean of the green channel. A frame with no face, or an empty box, adds a zero. A first-order Butterworth bandpass from 0.75 Hz to 4.0 Hz filters the series. The sample rate is the video frame rate, or 30 if the file reports none. The filter needs at least 20 samples. If the frame rate is 8 fps or lower, it returns nothing, because that rate cannot cover a 4 Hz cutoff.</p>
+          <p>Five numbers from the filtered signal go into the model: mean, standard deviation, minimum, maximum, and peak-to-peak. There is no pulse count. <code>model.predict</code> returns systolic pressure, diastolic pressure, and heart rate. Each value is rounded to an integer and stored on the session as <code>last_measurement</code>.</p>
+          <p>The results panel also shows a stress word computed in the browser. Heart rate above 100 or systolic pressure above 135 is High. Otherwise heart rate above 85 or systolic pressure above 125 is Moderate. Anything else is Normal. Diastolic pressure is not part of that rule. <code>/predict</code> does not return stress, and the PDF does not print it.</p>
+          <p>The welcome page says “Your personal health monitoring assistant.” The PDF says the report is not a substitute for medical advice. The README says the same thing in other words: this is an experiment, not a clinically validated device.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3>Local account</h3>
+            <p><code>/signup</code> stores a full name, a username, and a Werkzeug password hash in SQLite <code>users.db</code>, created in the working directory. The email-shaped field is the username column. The phone box on the form is not sent. <code>/login</code> checks the hash and saves <code>user</code> and <code>fullname</code> on the session.</p>
+          </article>
+          <article class="card">
+            <h3>Dashboard</h3>
+            <p><code>/home</code> renders <code>home.html</code> with the full name. If the session has no <code>user</code>, it redirects to <code>/login</code>. <code>/logout</code> clears <code>user</code> and <code>fullname</code> and returns to <code>/</code>.</p>
+          </article>
+          <article class="card">
+            <h3>30-second capture</h3>
+            <p>Start Monitoring stays disabled until the camera is ready. If the face indicator is not green, the click does not record. The recorder runs for 30 seconds, then the page posts the blob and shows “Processing... Please wait.”</p>
+          </article>
+          <article class="card">
+            <h3>Prediction</h3>
+            <p><code>/predict</code> returns 401 when the session has no user, and 400 when the file is missing or the signal or features cannot be built. A good response is JSON with <code>systolic_bp</code>, <code>diastolic_bp</code>, and <code>heart_rate</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Bundled model</h3>
+            <p><code>backend/trained_model/vital_signs_model.pkl</code> is loaded with joblib at startup. The file records scikit-learn 1.5.0. If the file is missing, <code>app.py</code> runs <code>python train_model.py</code> and exits when that process fails.</p>
+          </article>
+          <article class="card">
+            <h3>PDF</h3>
+            <p><code>/download_report</code> needs a signed-in user and <code>last_measurement</code>. Otherwise it redirects to login, or returns 404 with “No measurement found.” FPDF writes <code>reports/report_&lt;full name&gt;_&lt;today&gt;.pdf</code> and the route sends that file as a download. The file is left on disk.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="used" aria-labelledby="used-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">02</p>
+          <h2 id="used-heading">Where it's used</h2>
+        </div>
+        <div class="prose">
+          <p>You run this yourself. The repo has no deployed URL. <code>python app.py</code> calls <code>app.run(debug=True)</code>. The README says not to put that debug server on the public internet, and to use test accounts and consenting participants.</p>
+        </div>
+        <div class="split-grid">
+          <article class="card">
+            <h3>A demo account on one machine</h3>
+            <p>Sign up in the browser. The password hash and the full name stay in <code>users.db</code> next to <code>app.py</code>. There is no account server and no mail step.</p>
+          </article>
+          <article class="card">
+            <h3>A short webcam sitting</h3>
+            <p>Face the camera for 30 seconds. The page shows heart rate in bpm and blood pressure as systolic/diastolic mmHg, plus the browser’s stress word.</p>
+          </article>
+          <article class="card">
+            <h3>A PDF of the last result</h3>
+            <p>Download Report uses only the measurement stored on the session. There is no history table. A new capture replaces <code>last_measurement</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Retraining, if you add data</h3>
+            <p><code>train_model.py</code> reads <code>../training_data/labels.csv</code> and <code>../training_data/videos/&lt;filename&gt;.mp4</code>. Those paths are not in this checkout. Until you add them, the app uses the pickle that is already in the repo.</p>
+          </article>
+        </div>
+        <p class="prose">The three estimates are a random-forest prediction from color statistics, not a counted pulse and not a cuff reading. The PDF disclaimer says they are for information only.</p>
+      </div>
+    </section>
+
+    <section class="section" id="run" aria-labelledby="run-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">03</p>
+          <h2 id="run-heading">Run it locally</h2>
+        </div>
+        <div class="prose">
+          <h3>Prerequisites</h3>
+          <ul class="plain-list">
+            <li>Python 3.10. <code>backend/runtime.txt</code> says <code>python-3.10.12</code>. The README says Python 3.10.</li>
+            <li>A browser that can open a webcam and record <code>video/webm</code>. <code>home.js</code> constructs <code>MediaRecorder</code> with that MIME type and no other choice.</li>
+            <li>Start the app from <code>backend/</code>. The model path, <code>users.db</code>, and the <code>reports/</code> folder are relative to the current directory. Templates are <code>../frontend/templates</code> and static files are <code>../frontend/static</code>.</li>
+          </ul>
+        </div>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Clone and install</p>
+            <div class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="cmd-install" aria-label="Copy install commands">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+              </button>
+              <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-install">git clone https://github.com/Siddhubn/VitalLens.git
+cd VitalLens
+python -m venv .venv
+source .venv/bin/activate
+cd backend
+python -m pip install -r requirements.txt</code></pre>
+        </div>
+        <p>The README starts at the repository root and does not include the <code>git clone</code> line. The <code>venv</code>, <code>pip</code>, and <code>python app.py</code> lines match the README.</p>
+
+        <h3>Environment variables</h3>
+        <p>There are none. No Python file reads <code>os.environ</code>, and the repo has no <code>.env</code> file. <code>app.secret_key</code> is a fixed string in <code>backend/app.py</code>. <code>app.run</code> is called with <code>debug=True</code> and no host or port. The README tells you to open <code>http://127.0.0.1:5000/</code>.</p>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Start</p>
+            <div class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="cmd-run" aria-label="Copy start command">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+              </button>
+              <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-run">python app.py</code></pre>
+        </div>
+        <p>Run that from <code>backend/</code> with the virtualenv still active. You do not train first. The pickle is already at <code>backend/trained_model/vital_signs_model.pkl</code>. If that file is absent, import runs <code>python train_model.py</code>, which looks for <code>../training_data/labels.csv</code> and will exit on this checkout.</p>
+        <p>Then open:</p>
+        <ul class="route-list">
+          <li><code>http://127.0.0.1:5000/</code> welcome</li>
+          <li><code>http://127.0.0.1:5000/signup</code> create an account</li>
+          <li><code>http://127.0.0.1:5000/login</code> sign in</li>
+          <li><code>http://127.0.0.1:5000/home</code> dashboard, after sign-in</li>
+        </ul>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Procfile</p>
+            <div class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="cmd-procfile" aria-label="Copy Procfile line">
+                <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+              </button>
+              <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-procfile">web: gunicorn app:app</code></pre>
+        </div>
+        <p>That line is the whole of <code>backend/Procfile</code>. It is not the command the README uses. <code>app:app</code> imports <code>app.py</code>, so gunicorn has to be started from <code>backend/</code>. <code>gunicorn</code> is listed in <code>requirements.txt</code>. <code>gevent</code> is listed there too, and no Python file imports it.</p>
+      </div>
+    </section>
+
+    <section class="section" id="stack" aria-labelledby="stack-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">04</p>
+          <h2 id="stack-heading">Tech stack</h2>
+        </div>
+        <ul class="stack">
+          <li>
+            <strong>Python</strong>
+            <p>3.10, per the README. <code>backend/runtime.txt</code> pins the runtime string <code>python-3.10.12</code>.</p>
+          </li>
+          <li>
+            <strong>Flask</strong>
+            <p><code>backend/app.py</code> serves <code>frontend/templates</code> and <code>frontend/static</code>. Routes are <code>/</code>, <code>/login</code>, <code>/signup</code>, <code>/home</code>, <code>/logout</code>, <code>/predict</code>, and <code>/download_report</code>.</p>
+          </li>
+          <li>
+            <strong>OpenCV</strong>
+            <p><code>opencv-python</code> finds the face, resizes the frame, and reads the green channel in <code>backend/ml_processor.py</code>.</p>
+          </li>
+          <li>
+            <strong>NumPy and SciPy</strong>
+            <p><code>extract_features</code> uses NumPy. <code>butter</code> and <code>filtfilt</code> build the bandpass.</p>
+          </li>
+          <li>
+            <strong>scikit-learn and joblib</strong>
+            <p><code>train_model.py</code> fits <code>RandomForestRegressor</code> with 100 trees, <code>random_state=42</code>, and <code>n_jobs=-1</code>, on a 20% test split. The checked-in pickle records scikit-learn 1.5.0. <code>requirements.txt</code> does not pin a version.</p>
+          </li>
+          <li>
+            <strong>pandas</strong>
+            <p>Imported by <code>train_model.py</code> to read <code>labels.csv</code>. It is not in <code>requirements.txt</code>. The running app does not import it.</p>
+          </li>
+          <li>
+            <strong>SQLite and Werkzeug</strong>
+            <p>The <code>users</code> table has <code>id</code>, <code>username</code>, <code>password</code>, and <code>fullname</code>. Passwords go through <code>generate_password_hash</code> and <code>check_password_hash</code>.</p>
+          </li>
+          <li>
+            <strong>FPDF</strong>
+            <p>The <code>fpdf</code> package. <code>backend/report_generator.py</code> writes the one-page report and the disclaimer.</p>
+          </li>
+          <li>
+            <strong>TensorFlow.js and BlazeFace</strong>
+            <p>Four unversioned scripts on <code>frontend/templates/home.html</code>, from <code>cdn.jsdelivr.net</code>: tfjs-core, tfjs-converter, tfjs-backend-cpu, and <code>@tensorflow-models/blazeface</code>. <code>home.js</code> calls <code>blazeface.load()</code>.</p>
+          </li>
+          <li>
+            <strong>gunicorn</strong>
+            <p><code>backend/Procfile</code> is <code>web: gunicorn app:app</code>. Local start in the README is <code>python app.py</code>, which turns debug on.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="future" aria-labelledby="future-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">05</p>
+          <h2 id="future-heading">Future scope</h2>
+        </div>
+        <div class="prose">
+          <p>These are the next steps already implied by the code and the docs, not a new product plan.</p>
+        </div>
+        <ol class="steps">
+          <li>Send the phone number, or remove the field. <code>signup.html</code> has <code>id="phone"</code>. <code>signup.js</code> never reads it. The <code>users</code> table has no phone column.</li>
+          <li>Decide what the stress word is. It exists only in <code>home.js</code>. <code>/predict</code> does not return it, and <code>create_report</code> does not print it.</li>
+          <li>Derive heart rate from the filtered signal, or say plainly that it is only a regressor output. <code>extract_features</code> does not measure the gap between peaks.</li>
+          <li>Add the training files <code>train_model.py</code> expects, and add <code>pandas</code> to <code>requirements.txt</code>. The columns it reads are <code>filename</code>, <code>systolic_bp</code>, <code>diastolic_bp</code>, and <code>heart_rate</code>. Videos are <code>&lt;filename&gt;.mp4</code> with no extension stored in the CSV. Without that tree, a missing pickle makes startup exit.</li>
+          <li>Pin <code>requirements.txt</code>, including scikit-learn 1.5.0, so joblib can keep loading <code>vital_signs_model.pkl</code>. The README already says unpinned libraries can break model loading.</li>
+          <li>Drop <code>gevent</code>, or import it. Nothing in the Python files uses it. The Procfile starts gunicorn with no worker class, while <code>python app.py</code> always sets <code>debug=True</code>.</li>
+          <li>Pin the jsDelivr URLs for TensorFlow.js and BlazeFace. <code>home.html</code> loads the package names with no version.</li>
+          <li>Pick a <code>MediaRecorder</code> MIME type the browser can actually record. The constructor is fixed to <code>video/webm</code>.</li>
+          <li>Stop writing the Flask secret as a literal in <code>app.py</code>. There is no environment override, and debug is always on for <code>python app.py</code>. The README says not to expose that server.</li>
+          <li>Keep more than one report. The PDF path is the full name plus today’s date, so a second download that day replaces the file. Nothing deletes <code>reports/</code> after send, and nothing stores older measurements.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Built by <a href="https://github.com/Siddhubn">Siddharth B N</a></p>
+    </div>
+  </footer>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75"></rect>
+      <path d="M16 8V5H4v12h3" fill="none" stroke="currentColor" stroke-width="1.75"></path>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5 10 17.5 19 7.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path>
+    </symbol>
+  </svg>
+  <script src="script.js"></script>
+</body>
+</html>
